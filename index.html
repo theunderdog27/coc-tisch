@@ -566,7 +566,7 @@ textarea{min-height:46vh;font:13px/1.4 ui-monospace,monospace}
 "blut": "",
 "atk": "",
 "life": "",
-"text": "Zu Beginn deines Zuges, nach dem Ziehen: Ist deine Klausel erfüllt, darfst du das Siegel brechen.\nKlausel 1 · Liturgie: Du hast 7 oder mehr Befehle und Intrigen in deinem Schwarzmarkt.\nKlausel 2 · Blutzehnt: Du hast in dieser Partie 3 oder mehr Karten mit Blut bezahlt. (Lege für jede einen Stein auf diesen Vertrag.)\nKlausel 3 · Schuld und Sühne: Du hast alle 3 Schuldscheine eingelöst und höchstens 3 Handkarten.\nWenn das Siegel bricht: Bringe den Roten Hierarchen ins Spiel.\nBonus ab dem Siegel (gilt sofort, bis zum Ende der Partie): Wenn eine gegnerische Einheit zerstört wird, füge dem gegnerischen Spieler 1 Schaden zu."
+"text": "Zu Beginn deines Zuges, nach dem Ziehen: Ist deine Klausel erfüllt, darfst du das Siegel brechen.\nKlausel 1 · Liturgie: Du hast 7 oder mehr Befehle und Intrigen in deinem Schwarzmarkt.\nKlausel 2 · Blutzehnt: Du hast in dieser Partie 3 oder mehr Karten mit Blut bezahlt. (Lege für jede einen Stein auf diesen Vertrag.)\nKlausel 3 · Schuld und Sühne: Du hast alle 3 Schuldscheine eingelöst und höchstens 3 Handkarten.\nWenn das Siegel bricht: Bringe den Roten Hierarchen ins Spiel.\nBonus ab dem Siegel (gilt sofort, bis zum Ende der Partie): Wenn in deinem Zug eine gegnerische Einheit zerstört wird, füge dem gegnerischen Spieler 1 Schaden zu."
 },
 {
 "id": "KB",
@@ -582,7 +582,7 @@ textarea{min-height:46vh;font:13px/1.4 ui-monospace,monospace}
 }
 ];
 
-/* City of Contracts – Regelkern, Version 2.0, Stand 27.12.2026 c.
+/* City of Contracts – Regelkern, Version 2.0, Stand 27.12.2026 d.
    Quelle der Regeln: Regelwerk; Quelle der Karten: Kartendatenbank (CARDS wird beim Bauen erzeugt).
    Der ganze Spielstand steckt in S (JSON). Jede Änderung läuft über apply(aktion).
    Effekte liegen als Aufträge in S.q; braucht einer eine Wahl, steht sie in S.ask, bis der Spieler antwortet. */
@@ -598,7 +598,7 @@ const CLAUSES = {
   K: [["Liturgie", "7 oder mehr Befehle und Intrigen in deinem Schwarzmarkt", 7], ["Blutzehnt", "3 oder mehr Karten mit Blut bezahlt", 3], ["Schuld und Sühne", "alle 3 Schuldscheine eingelöst und höchstens 3 Handkarten", 3]]
 };
 const BONUS = {G: "Wenn eine deiner Einheiten dem gegnerischen Spieler Kampfschaden zufügt, füge ihm 1 weiteren Schaden zu.",
-  K: "Wenn eine gegnerische Einheit zerstört wird, füge dem gegnerischen Spieler 1 Schaden zu."};
+  K: "Wenn in deinem Zug eine gegnerische Einheit zerstört wird, füge dem gegnerischen Spieler 1 Schaden zu."};
 
 /* ---------- Hilfen ---------- */
 const P = pi => S.P[pi];
@@ -668,7 +668,7 @@ function bury(list, why) { // list: [{pi,s}] gleichzeitig zerstört
     died[pi]++; done.push(u.uid); S.stat.kills[opp(pi)]++; log(`${uName(u)} (${pn(pi)}) wird zerstört${why ? " (" + why + ")" : ""}.`, "dead"); });
   syncAura();
   for (const pi of [0, 1]) if (died[pi]) { const o = opp(pi);
-    if (P(o).broken && P(o).f === "K") S.trg.push({k: "bonusK", pi: o, n: died[pi]});
+    if (P(o).broken && P(o).f === "K" && S.active === o) S.trg.push({k: "bonusK", pi: o, n: died[pi]});
     if (P(pi).intr.some(Boolean)) S.trg.push({k: "die", pi}); }
   return done;
 }
@@ -748,7 +748,7 @@ const H = {
   K17(j) { const l = allU().map(u => ({uid: u.uid, n: 3})); loseLife(j.pi, 3, "Fegefeuer", "effekt"); loseLife(opp(j.pi), 3, "Fegefeuer", "effekt"); hit(l, "Fegefeuer"); },
   K19(j) { hit(units(opp(j.pi)).map(u => ({uid: u.uid, n: 1})), "Blutopfer"); },
   KB(j) { hit(units(opp(j.pi)).map(u => ({uid: u.uid, n: 1})), "Der Rote Hierarch"); },
-  // Vertragsbonus der Kirche
+  // Vertragsbonus der Kirche (nur im eigenen Zug, geprüft in bury)
   bonusK(j) { loseLife(opp(j.pi), j.n, "Vertragsbonus Zehntkirche", "effekt"); },
   // Eigene Einheit zerstört: Verstärkung, Blutopfer
   die(j, a) { const p = P(j.pi), fit = () => p.intr.map((c, s) => ({c, s})).filter(x => x.c && ["S19", "K19"].includes(cid(x.c)));
@@ -840,7 +840,7 @@ function newGame(o) { // o: {mode, code, names[2], fac[2], first, seats}
     stat: {dmg: [0, 0], self: [0, 0], kills: [0, 0], off: [0, 0]}, note: ""};
   for (const pi of [0, 1]) { const p = P(pi); CARDS.filter(c => c.f === p.f && c.n > 0).forEach(c => { for (let i = 0; i < c.n; i++) p.deck.push(mk(c.id)); }); shuffle(p.deck);
     p.champ = mk(CHAMP[p.f]); p.hand = p.deck.splice(0, R.start[pi === o.first ? 0 : 1]); if (pi !== o.first) p.blood = R.blood2; }
-  log(`Partie begonnen (Version 2.0, Stand 27.12.2026 c). Spieler 1: ${pn(o.first)} (${FN[P(o.first).f]}), 4 Karten. Spieler 2: ${pn(opp(o.first))} (${FN[P(opp(o.first)).f]}), 5 Karten und 2 Blut.`, "turn"); }
+  log(`Partie begonnen (Version 2.0, Stand 27.12.2026 d). Spieler 1: ${pn(o.first)} (${FN[P(o.first).f]}), 4 Karten. Spieler 2: ${pn(opp(o.first))} (${FN[P(opp(o.first)).f]}), 5 Karten und 2 Blut.`, "turn"); }
 
 /* ---------- Aktionen der Spieler ---------- */
 const mainOk = pi => { if (S.phase !== "play") fail("Das geht gerade nicht."); if (S.active !== pi) fail("Du bist nicht am Zug."); if (S.ask) fail("Erst die offene Wahl abschließen."); };
@@ -902,7 +902,7 @@ function apply(a) { // wirft Bad bei Regelverstoß; der Aufrufer stellt den alte
 const turnMs = t => Math.max(0, (t.end || nowT()) - t.start - t.pause - (!t.end && S.paused ? nowT() - S.paused : 0));
 const fmtT = ms => { const s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ":" + String(m % 60).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
 function report() { const L = [], T = S.turns, tot = T.reduce((a, t) => a + turnMs(t), 0), avg = z => z.length ? fmtT(z.reduce((a, t) => a + turnMs(t), 0) / z.length) : "–", av1 = z => z.length ? (z.reduce((a, b) => a + b, 0) / z.length).toFixed(1).replace(".", ",") : "–";
-  L.push("City of Contracts – Partiebericht (Version 2.0, Stand 27.12.2026 c)");
+  L.push("City of Contracts – Partiebericht (Version 2.0, Stand 27.12.2026 d)");
   L.push(`Datum: ${new Date(S.created).toLocaleDateString("de-DE")} · ${S.mode === "online" ? "online, Code " + S.code : "ein Gerät"}`);
   L.push(`Startspieler: ${pn(S.first)} (${FN[P(S.first).f]}) · Spieler 2: ${pn(opp(S.first))} (${FN[P(opp(S.first)).f]})`);
   L.push(`Ergebnis: ${S.phase === "over" ? (S.winner < 0 ? "unentschieden" : pn(S.winner) + " (" + FN[P(S.winner).f] + ") gewinnt" + (S.winner === S.first ? " als Startspieler" : " als Spieler 2")) : "Partie läuft noch"}`);
@@ -958,7 +958,7 @@ function strip(pi) { const p = P(pi), ti = optIdx(o => o.r === "p" && o.pi === p
   <div class="val go"><span class="n">${p.gold}</span><div><small>Gold</small><div class="coins">${Array.from({length: 12}, (_, i) => `<i class="${i < p.gold ? "f" : ""}"></i>`).join("")}</div></div>${pm(pi, "gold")}</div>
   <div class="val bl" data-v="bl${pi}"><span class="n">${p.blood}</span><div><small>Blut</small><div class="drops">${Array.from({length: 15}, (_, i) => `<svg viewBox="0 0 20 26" class="${i < p.blood ? "f" : ""}">${DROP}</svg>`).join("")}</div></div>${pm(pi, "blood")}</div>
   <div class="val"><div><small>Schuldscheine</small><div class="slips">${[0, 1, 2].map(i => `<i class="${i < p.slips ? "" : "x"}">§</i>`).join("")}</div></div>${pm(pi, "slips")}</div>
-  <div class="kl">${p.broken ? `<b>Siegel gebrochen</b><br>${p.f === "G" ? "Treffer am Spieler: +1 Schaden" : "Zerstörte Einheit: 1 Schaden"}` : c ? `Klausel: <b>${CLAUSES[p.f][p.clause][0]}</b><br>${c.v} von ${c.need}${c.ok ? " · erfüllt" : p.f === "K" && p.clause === 2 ? ` · Hand ${p.hand.length}/3` : ""}` : `<span class="mut">Klausel geheim</span>`}</div></div>`; }
+  <div class="kl">${p.broken ? `<b>Siegel gebrochen</b><br>${p.f === "G" ? "Treffer am Spieler: +1 Schaden" : "Im eigenen Zug zerstörte Einheit: 1 Schaden"}` : c ? `Klausel: <b>${CLAUSES[p.f][p.clause][0]}</b><br>${c.v} von ${c.need}${c.ok ? " · erfüllt" : p.f === "K" && p.clause === 2 ? ` · Hand ${p.hand.length}/3` : ""}` : `<span class="mut">Klausel geheim</span>`}</div></div>`; }
 function atkSel() { if (!UI.sel || !String(UI.sel).startsWith("u") || S.ask) return null; const f = find(UI.sel); return f && canAttack(f.pi, f.s) && may(f.pi) ? f : null; }
 function slot(pi, s) { const u = P(pi).units[s], oi = optIdx(o => (o.r === "s" && o.pi === pi && o.s === s)), at = atkSel();
   const placing = handSel() && D(UI.sel).typ === "Einheit" && pi === handSel().pi && !u && payable(pi, UI.sel).ok;
@@ -1022,7 +1022,7 @@ function modal() { const M = UI.modal, q = S && S.ask;
 const wait = t => `<div class="ov"><div class="dlg"><h2>Einen Moment</h2><p>${t}</p></div></div>`;
 const rulesHTML = () => `<table class="rt"><tr><th>Ziel</th><td>Gegner von 30 auf 0 Leben. Beide gleichzeitig auf 0: unentschieden.</td></tr><tr><th>Start</th><td>Spieler 1: 4 Karten. Spieler 2: 5 Karten und 2 Blut.</td></tr><tr><th>Zugbeginn</th><td>Aufrichten, 2 Karten ziehen (nicht im ersten Zug), Klausel prüfen, Einkommen: 1 Gold im ersten Zug, dann jeweils 1 mehr, höchstens 10.</td></tr><tr><th>Zugende</th><td>Höchstens 4 Handkarten behalten. Gold verfällt, Blut bleibt, Schaden auf Einheiten bleibt.</td></tr><tr><th>Blut</th><td>3 Blut für jede erreichte Marke (25, 20, 15, 10, 5), dazu Karteneffekte. Höchstens 15.</td></tr><tr><th>Schuldschein</th><td>3 pro Partie, höchstens 1 pro Zug: 2 Gold mehr, 2 Leben weniger.</td></tr><tr><th>Angriff</th><td>Du wählst eine Einheit oder den Spieler. Der Verteidiger reagiert zuerst mit Wachen, dann mit Intrigen.</td></tr><tr><th>Hast</th><td>Darf sofort Einheiten angreifen, den Spieler erst ab dem nächsten Zug.</td></tr><tr><th>Überfall</th><td>Darf sofort alles angreifen.</td></tr><tr><th>Wache</th><td>Fängt einmal pro gegnerischem Zug einen Angriff ab, auch wenn sie quer liegt.</td></tr><tr><th>Aufrichten</th><td>Die Einheit kann in diesem Zug noch einmal angreifen. Mit Hast weiter nur Einheiten.</td></tr><tr><th>Dauerhaft</th><td>Der Bonus bleibt, bis die Einheit das Spiel verlässt. Die Karte liegt so lange unter ihr und kommt danach in deinen Schwarzmarkt.</td></tr><tr><th>Siegel</th><td>Anwärter kommt ins Spiel, der Bonus auf dem Vertrag gilt sofort bis zum Ende.</td></tr></table>`;
 function lobby() { let sv = null; try { sv = JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) {} const nm = store("coc-name") || "";
-  return `<div class="lob"><div><h1>City of Contracts</h1><p class="mut" style="max-width:62ch">Version 2.0, Stand 27.12.2026 c (Tempo-Patch mit neuen Karten, noch nicht getestet). Der Tisch rechnet alle Karteneffekte. Fehler oder Fehlklicks nimmst du mit „Rückgängig“ zurück oder stellst sie mit „Korrektur“ von Hand richtig.</p></div>
+  return `<div class="lob"><div><h1>City of Contracts</h1><p class="mut" style="max-width:62ch">Version 2.0, Stand 27.12.2026 d (Tempo-Patch mit neuen Karten, noch nicht getestet). Der Tisch rechnet alle Karteneffekte. Fehler oder Fehlklicks nimmst du mit „Rückgängig“ zurück oder stellst sie mit „Korrektur“ von Hand richtig.</p></div>
   ${sv && sv.v === 2 && sv.phase !== "over" ? `<div class="mid me"><div class="tx"><b>Gespeicherte Partie:</b> ${esc(sv.P[0].name)} gegen ${esc(sv.P[1].name)}, Runde ${sv.round}${sv.mode === "online" ? ", online" : ""}</div><div class="bs"><button class="pri" data-a="resume">Fortsetzen</button></div></div>` : ""}
   <div class="cols">${NET.join ? `<section class="pan" style="border-color:var(--gold)"><h2>Du bist eingeladen</h2><label>Dein Name<input id="jn" maxlength="20" value="${esc(nm)}"></label><button class="pri" data-a="join">Partie ${esc(NET.join)} beitreten</button><p class="mut" style="margin:0">${esc(NET.status)}</p></section>` : ""}
   <section class="pan"><h2>Online gegen jemanden</h2><label>Dein Name<input id="on" maxlength="20" value="${esc(nm)}"></label><div class="two"><label>Deine Fraktion<select id="of0"><option value="G">Söldnergilde</option><option value="K">Zehntkirche</option></select></label><label>Fraktion des Gegners<select id="of1"><option value="K">Zehntkirche</option><option value="G">Söldnergilde</option></select></label></div><label>Wer beginnt?<select id="ofi"><option value="2">Zufall</option><option value="0">Du</option><option value="1">Dein Gegner</option></select></label>${NOWEB ? `<p style="margin:0">Online spielen geht nur über <a style="color:var(--gold)" href="https://theunderdog27.github.io/coc-tisch/" target="_blank" rel="noopener">theunderdog27.github.io/coc-tisch</a>, hier auf claude.ai ist die Verbindung gesperrt.</p>` : `<button class="pri" data-a="host">Partie anlegen und einladen</button>`}${NET.join || NOWEB ? "" : `<label>Oder Code eingeben<input id="code" maxlength="60"></label><button data-a="joincode">Beitreten</button>`}</section>
